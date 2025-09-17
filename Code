@@ -1,0 +1,98 @@
+#include <LiquidCrystal.h>
+LiquidCrystal lcd(2, 3, 4, 5, 6, 7);
+
+const int EN = 11;
+const int IN1 = 10;
+const int IN2 = 12;
+
+const int speedPins[5] = {A0, A1, A2, A3, A4};  // Speed buttons
+const int dirPin = A5;                          // Direction button
+
+int speedValues[5] = {0, 40, 80, 120, 160};
+
+int motorSpeed = 0;        // Current motor speed (latched)
+String direction = "Stop"; // Current direction
+int lastButton = -1;       // Track which button was pressed
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(EN, OUTPUT);
+  pinMode(IN1, OUTPUT);
+  pinMode(IN2, OUTPUT);
+
+  for (int i = 0; i < 5; i++) {
+    pinMode(speedPins[i], INPUT_PULLUP);
+  }
+  pinMode(dirPin, INPUT_PULLUP);
+
+  lcd.begin(16, 2);
+  lcd.setCursor(0,0);
+  lcd.print("Electrical Engg.");
+  delay(2000);
+  lcd.setCursor(5,1);
+  lcd.print("SOE RKU");
+  delay(4000);
+  lcd.clear();
+
+  
+  Serial.println("Motor Control Initialized");
+}
+
+void loop() {
+  // --- Speed control ---
+  for (int i = 0; i < 5; i++) {
+    int btnState = digitalRead(speedPins[i]);
+
+    // A0 inverted logic
+    if (i == 0 && btnState == HIGH) {
+      motorSpeed = speedValues[i];
+      lastButton = i;
+    }
+    // Others normal
+    else if (i > 0 && btnState == LOW) {
+      motorSpeed = speedValues[i];
+      lastButton = i;
+    }
+  }
+
+  // --- Direction control ---
+  if (digitalRead(dirPin) == LOW) {
+    digitalWrite(IN1, HIGH);
+    digitalWrite(IN2, LOW);
+    direction = "Forward";
+  } else {
+    digitalWrite(IN1, LOW);
+    digitalWrite(IN2, HIGH);
+    direction = "Reverse";
+  }
+
+  // Apply motor speed (with sanity check)
+  if (motorSpeed < 0) motorSpeed = 0;
+  if (motorSpeed > 160) motorSpeed = 160;
+  analogWrite(EN, motorSpeed);
+
+  // Convert to %
+  int speedPercent = map(motorSpeed, 0, 160, 0, 100);
+
+  // LCD update
+  lcd.setCursor(0, 0);
+  lcd.print("Speed: ");
+  lcd.print(speedPercent);
+  lcd.print("%   ");
+
+  lcd.setCursor(0, 1);
+  lcd.print("Dir: ");
+  lcd.print(direction);
+  lcd.print("   ");
+
+  // Serial update
+  Serial.print("Button: A");
+  if (lastButton >= 0) Serial.print(lastButton);
+  else Serial.print("None");
+  Serial.print(" | Speed: ");
+  Serial.print(speedPercent);
+  Serial.print("% | Direction: ");
+  Serial.println(direction);
+
+  delay(150);
+}
